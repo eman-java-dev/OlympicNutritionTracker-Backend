@@ -96,3 +96,24 @@ Railway’s TCP proxy forwards the MySQL connection. The deployment branch verif
 ## Current limits
 
 Account provisioning and profile linking require an operator. The API has no refresh-token, password-reset, or email-verification flow. MySQL integration testing, browser end-to-end coverage, and hostname verification for the deployed MySQL connection remain separate follow-up work.
+
+## Git workflow
+
+The stable branch is `master`. Start each change from the latest `develop` revision and open a focused pull request back into `develop`. Use a separate reviewed pull request from `develop` to `master` for a release.
+
+Use lowercase English words separated by hyphens. Include the real issue or story identifier when one exists. The following names are examples.
+
+| Branch | Purpose |
+| --- | --- |
+| `feature/athlete-registration` | Deliver a user story |
+| `fix/browser-storage-unavailable` | Correct a reproducible defect |
+| `test/coach-permissions` | Extend automated coverage |
+| `ci/develop-checks` | Change continuous integration |
+| `docs/git-workflow` | Update documentation |
+| `chore/redundant-comments` | Maintain code without changing behavior |
+
+From a clean checkout, run `git fetch origin`, then `git switch -c feature/athlete-registration origin/develop`. Commit only the files for that change and publish with `git push -u origin feature/athlete-registration`.
+
+Write commits as `type(scope): short imperative summary`. The scope is optional. Use `feat`, `fix`, `test`, `ci`, `docs`, `refactor` or `chore`. For example, `test(auth): cover expired sessions`.
+
+Describe the user impact, acceptance criteria and verification results in the pull request. For fixes, include reproduction steps and a regression check. Review the diff and CI results before integration. Keep credentials, private backups and local data out of Git. Preserve authorship and published history.
