@@ -299,6 +299,63 @@ class ApiSecurityTest {
     }
 
 
+    private static final String MEALS = "/api/nutrition-entries/meals";
+    private static final String MEAL = """
+            {"date":"2026-12-22","notes":" Riz ","protein":20,"carbs":50,"fat":10}
+            """;
+
+    @Test
+    void multipleMealsBelongOnlyToTheAuthenticatedAthlete() throws Exception {
+        Athlete owner = athlete("Robin", coach("Assigned"));
+        account("eater", Role.ATHLETE, owner.getId(), null);
+        account("other", Role.ATHLETE, athlete("Alex", coach("Other")).getId(), null);
+        String token = bearer("eater");
+        long count = entries.count();
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post(MEALS).header(HttpHeaders.AUTHORIZATION, token)
+                            .contentType(MediaType.APPLICATION_JSON).content(MEAL))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.calories").value(370))
+                    .andExpect(jsonPath("$.notes").value("Riz"))
+                    .andExpect(jsonPath("$.athleteId").value(owner.getId().intValue()));
+        }
+        assertThat(entries.count()).isEqualTo(count + 2);
+        mvc.perform(get("/api/nutrition-entries").header(HttpHeaders.AUTHORIZATION, bearer("other")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty());
+    }
+
+    @Test
+    void rejectsForgedAndInvalidMealsWithoutWriting() throws Exception {
+        account("valid", Role.ATHLETE, athlete("Robin", coach("Assigned")).getId(), null);
+        String token = bearer("valid");
+        long count = entries.count();
+        for (String invalid : new String[] {
+                MEAL.replace("{", "{\"athleteId\":123,"),
+                MEAL.replace("{", "{\"calories\":1,"),
+                MEAL.replace("Riz", " "), MEAL.replace("Riz", "a".repeat(301)),
+                MEAL.replace(":20", ":-1"), MEAL.replace(":20", ":null"),
+                MEAL.replace(":50", ":1.5"), MEAL.replace(":10", ":999999999"),
+                MEAL.replace("2026", "0900"), MEAL.replace("2026-12-22", "2026-02-30"),
+                MEAL.replace(":20", ":0").replace(":50", ":0").replace(":10", ":0")}) {
+            mvc.perform(post(MEALS).header(HttpHeaders.AUTHORIZATION, token)
+                            .contentType(MediaType.APPLICATION_JSON).content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(entries.count()).isEqualTo(count);
+    }
+
+    @Test
+    void mealsRequireAnAuthenticatedLinkedAthlete() throws Exception {
+        mvc.perform(post(MEALS).contentType(MediaType.APPLICATION_JSON).content(MEAL))
+                .andExpect(status().is4xxClientError());
+        for (Role role : Role.values()) {
+            String name = "unlinked-" + role;
+            account(name, role, null, null);
+            mvc.perform(post(MEALS).header(HttpHeaders.AUTHORIZATION, bearer(name))
+                            .contentType(MediaType.APPLICATION_JSON).content(MEAL))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
     private User account(String username, Role role, Long athleteId, Long coachId) {
         return users.save(User.builder().username(username).role(role)
                 .password(encoder.encode(testPassword)).athleteProfileId(athleteId).coachProfileId(coachId).build());

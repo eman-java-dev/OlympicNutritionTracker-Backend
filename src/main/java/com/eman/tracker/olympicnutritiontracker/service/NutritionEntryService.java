@@ -1,5 +1,6 @@
 package com.eman.tracker.olympicnutritiontracker.service;
 
+import com.eman.tracker.olympicnutritiontracker.dto.MealRequest;
 import com.eman.tracker.olympicnutritiontracker.dto.NutritionEntryRequest;
 import com.eman.tracker.olympicnutritiontracker.exception.ResourceNotFoundException;
 import com.eman.tracker.olympicnutritiontracker.mapper.NutritionEntryMapper;
@@ -76,5 +77,23 @@ public class NutritionEntryService {
         }
 
         entries.deleteById(id);
+    }
+
+    @Transactional
+    public NutritionEntry registerMeal(MealRequest meal) {
+        Long owner = recordAccess.current().athleteId();
+        if (owner == null) throw new AccessDeniedException("Athlete profile required");
+        Athlete athlete = athletes.findById(owner)
+                .orElseThrow(() -> new AccessDeniedException("Athlete profile required"));
+
+        NutritionEntry entry = new NutritionEntry();
+        entry.setAthlete(athlete);
+        entry.setDate(meal.date());
+        entry.setNotes(meal.notes().strip());
+        entry.setProtein(meal.protein().intValueExact());
+        entry.setCarbs(meal.carbs().intValueExact());
+        entry.setFat(meal.fat().intValueExact());
+        entry.setCalories(Math.toIntExact(meal.estimatedCalories()));
+        return entries.save(entry);
     }
 }

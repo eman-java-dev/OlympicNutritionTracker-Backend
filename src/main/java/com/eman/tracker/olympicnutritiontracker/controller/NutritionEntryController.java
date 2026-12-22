@@ -1,5 +1,6 @@
 package com.eman.tracker.olympicnutritiontracker.controller;
 
+import com.eman.tracker.olympicnutritiontracker.dto.MealRequest;
 import com.eman.tracker.olympicnutritiontracker.dto.NutritionEntryRequest;
 import com.eman.tracker.olympicnutritiontracker.dto.NutritionEntryResponse;
 import com.eman.tracker.olympicnutritiontracker.mapper.NutritionEntryMapper;
@@ -77,5 +78,12 @@ public class NutritionEntryController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         service.delete(id);
+    }
+
+    @PostMapping("/meals")
+    @PreAuthorize("hasRole('ATHLETE')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public NutritionEntryResponse registerMeal(@Valid @RequestBody MealRequest meal) {
+        return NutritionEntryMapper.toResponse(service.registerMeal(meal));
     }
 }
