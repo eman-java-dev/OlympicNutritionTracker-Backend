@@ -216,6 +216,89 @@ class ApiSecurityTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void adminCanCreateUpdateSearchAndDeleteACoach() throws Exception {
+        account("directory-admin", Role.ADMIN, null, null);
+        String admin = bearer("directory-admin");
+        String payload = """
+                {"name":"Maya","specialty":"Sprint","email":"maya@example.org","phone":"0102030405"}
+                """;
+        mvc.perform(post("/api/coaches").header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.specialty").value("Sprint"));
+        Long id = coaches.findByNameContainingIgnoreCase("maya").getFirst().getId();
+        mvc.perform(put("/api/coaches/{id}", id).header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(payload.replace("Sprint", "Swimming")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.specialty").value("Swimming"));
+        coach("Other");
+        mvc.perform(get("/api/coaches").param("search", " MAY ").header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("Maya"));
+        mvc.perform(delete("/api/coaches/{id}", id).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/coaches/{id}", id).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void invalidAndUnauthorizedCoachWritesLeaveDirectoryUnchanged() throws Exception {
+        account("admin-validation", Role.ADMIN, null, null);
+        account("reader", Role.ATHLETE, null, null);
+        long before = coaches.count();
+        mvc.perform(post("/api/coaches").header(HttpHeaders.AUTHORIZATION, bearer("admin-validation"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\" \",\"email\":\"invalid\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/coaches").header(HttpHeaders.AUTHORIZATION, bearer("reader"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"New coach\"}"))
+                .andExpect(status().isForbidden());
+        assertThat(coaches.count()).isEqualTo(before);
+    }
+
+    @Test
+    void athleteMeasurementsAreConvertedToBmiAndRecomputedOnUpdate() throws Exception {
+        account("profile-admin", Role.ADMIN, null, null);
+        String admin = bearer("profile-admin");
+        String payload = """
+                {"name":"Sam","gender":"F","age":25,"height":200,"weight":80}
+                """;
+        mvc.perform(post("/api/athletes").header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.bmi").value(20.0));
+        Long id = athletes.findAll().stream().filter(a -> "Sam".equals(a.getName()))
+                .findFirst().orElseThrow().getId();
+        mvc.perform(put("/api/athletes/{id}", id).header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(payload.replace("80", "84")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.bmi").value(21.0));
+        mvc.perform(get("/api/athletes/{id}", id).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.weight").value(84.0))
+                .andExpect(jsonPath("$.age").value(25)).andExpect(jsonPath("$.gender").value("F"));
+        mvc.perform(delete("/api/athletes/{id}", id).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/api/athletes/{id}", id).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void reassignmentUpdatesCoachRosterAndUnknownCoachDoesNotReplaceIt() throws Exception {
+        account("assignment-admin", Role.ADMIN, null, null);
+        String admin = bearer("assignment-admin");
+        Coach previous = coach("Previous");
+        Coach next = coach("Next");
+        Athlete athlete = athlete("Robin", previous);
+        String path = "/api/athletes/{id}/assign-coach/{coach}";
+        mvc.perform(put(path, athlete.getId(), next.getId()).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk());
+        mvc.perform(put(path, athlete.getId(), Long.MAX_VALUE).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/coaches/{id}/athletes", previous.getId()).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/coaches/{id}/athletes", next.getId()).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(athlete.getId()))
+                .andExpect(jsonPath("$[0].name").value("Robin"));
+    }
+
+
     private User account(String username, Role role, Long athleteId, Long coachId) {
         return users.save(User.builder().username(username).role(role)
                 .password(encoder.encode(testPassword)).athleteProfileId(athleteId).coachProfileId(coachId).build());
