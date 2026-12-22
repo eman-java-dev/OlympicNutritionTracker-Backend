@@ -22,7 +22,6 @@ public class AthleteController {
         this.service = service;
     }
 
-    // جميع المستخدمين المتصلين يمكنهم عرض قائمة الرياضيين
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','COACH','ATHLETE')")
     public Page<AthleteResponse> list(Pageable pageable) {
@@ -30,14 +29,12 @@ public class AthleteController {
                 .map(AthleteMapper::toResponse);
     }
 
-    // جميع المستخدمين المتصلين يمكنهم عرض رياضي واحد
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','COACH','ATHLETE')")
     public AthleteResponse get(@PathVariable Long id) {
         return AthleteMapper.toResponse(service.get(id));
     }
 
-    // الإدمن فقط يمكنه إضافة رياضي
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -46,7 +43,6 @@ public class AthleteController {
         return AthleteMapper.toResponse(created);
     }
 
-    // الإدمن فقط يمكنه تعديل الرياضي
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public AthleteResponse update(
@@ -57,7 +53,6 @@ public class AthleteController {
         return AthleteMapper.toResponse(updated);
     }
 
-    // الإدمن فقط يمكنه تعيين Coach لرياضي
     @PutMapping("/{athleteId}/assign-coach/{coachId}")
     @PreAuthorize("hasRole('ADMIN')")
     public AthleteResponse assignCoach(
@@ -68,7 +63,6 @@ public class AthleteController {
         return AthleteMapper.toResponse(updated);
     }
 
-    // الإدمن فقط يمكنه حذف الرياضي
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
