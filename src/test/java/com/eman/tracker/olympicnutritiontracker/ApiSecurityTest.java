@@ -112,7 +112,7 @@ class ApiSecurityTest {
     }
 
     @Test
-    void athleteReadsOnlyTheirOwnRecordsAndCannotWrite() throws Exception {
+    void athleteReadsOnlyOwnRecordsAndCannotUseStaffWriteEndpoints() throws Exception {
         Coach coach = coach("Assigned coach");
         Athlete owner = athlete("Owner", coach);
         Athlete other = athlete("Other", coach);

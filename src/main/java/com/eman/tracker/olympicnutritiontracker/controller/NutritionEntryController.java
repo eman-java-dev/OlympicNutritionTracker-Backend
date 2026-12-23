@@ -22,7 +22,7 @@ public class NutritionEntryController {
         this.service = service;
     }
 
-    // جميع الأدوار يمكنها عرض البيانات الغذائية
+    // يحدد نطاق الوصول السجلات التي يمكن لكل مستخدم قراءتها.
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','COACH','ATHLETE')")
     public Page<NutritionEntryResponse> list(Pageable pageable) {
@@ -30,7 +30,6 @@ public class NutritionEntryController {
                 .map(NutritionEntryMapper::toResponse);
     }
 
-    // عرض البيانات الخاصة برياضي معين
     @GetMapping(params = "athleteId")
     @PreAuthorize("hasAnyRole('ADMIN','COACH','ATHLETE')")
     public Page<NutritionEntryResponse> listByAthlete(
@@ -41,14 +40,12 @@ public class NutritionEntryController {
                 .map(NutritionEntryMapper::toResponse);
     }
 
-    // جميع الأدوار يمكنها عرض سجل واحد
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','COACH','ATHLETE')")
     public NutritionEntryResponse get(@PathVariable Long id) {
         return NutritionEntryMapper.toResponse(service.get(id));
     }
 
-    // الإدمن والكوتش يمكنهما الإضافة
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN','COACH')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -60,7 +57,6 @@ public class NutritionEntryController {
         );
     }
 
-    // الإدمن والكوتش يمكنهما التعديل
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','COACH')")
     public NutritionEntryResponse update(
@@ -72,7 +68,6 @@ public class NutritionEntryController {
         );
     }
 
-    // الإدمن فقط يمكنه الحذف
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -80,6 +75,7 @@ public class NutritionEntryController {
         service.delete(id);
     }
 
+    // تُسجّل الوجبة للرياضي المرتبط بالحساب الحالي.
     @PostMapping("/meals")
     @PreAuthorize("hasRole('ATHLETE')")
     @ResponseStatus(HttpStatus.CREATED)

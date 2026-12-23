@@ -29,9 +29,19 @@ Public registration always creates an `ATHLETE` account. A trusted operator prov
 | --- | --- |
 | `ADMIN` | Create, read, update, and delete athletes, coaches, consultations, and nutrition entries. Assign coaches to athletes. |
 | `COACH` | Read the coach directory, assigned athletes, and their nutrition entries. Create and update nutrition entries for assigned athletes. Read, create, and update consultations for assigned athletes under the coach’s own profile. |
-| `ATHLETE` | Read the linked athlete profile, its nutrition entries and consultations, and the coach directory. |
+| `ATHLETE` | Register meals for the linked athlete. Read that profile, its nutrition entries and consultations, and the coach directory. |
 
 A missing or invalid bearer token yields HTTP `401` on protected routes. An authenticated request can receive `403` if an operation is forbidden or `404` if a record is unavailable within the caller’s scope.
+
+## US-01 – Register a meal
+
+An authenticated ATHLETE with a linked profile can send the following JSON to `POST /api/nutrition-entries/meals`. The API returns the created entry with HTTP 201.
+
+```json
+{"date":"2026-12-22","notes":"Rice and chicken","protein":20,"carbs":50,"fat":10}
+```
+
+Use a calendar date, nonblank notes (up to 300 characters) and whole, nonnegative grams. The server derives the athlete from the account and computes energy as 4 kcal/g for protein and carbohydrates and 9 kcal/g for fat (370 kcal here). The total must be positive and fit a signed 32-bit integer. Omit `athleteId` and `calories`. Multiple meals can share a date. Read them through `GET /api/nutrition-entries`. The general creation route remains restricted to ADMIN and COACH.
 
 ## API reference
 
@@ -78,7 +88,7 @@ On macOS or Linux, use `sh ./mvnw spring-boot:run`. The shell reads the wrapper 
 .\mvnw.cmd verify
 ```
 
-On macOS or Linux, use `sh ./mvnw verify`. The suite covers service operations, consultation HTTP mappings, context startup, registration and login, bearer-token rejection, role and record-level access, and the Angular CORS preflight. Integration tests use embedded H2 and synthetic records. The 23 November 2026 audit reported 20 passing tests at `58443be` and 21 at `7380bcd`, with zero failures, errors, or skipped tests in both runs. These historical results cover the local suites. Authenticated production workflows and the live MySQL certificate hostname were outside their scope.
+On macOS or Linux, run `sh ./mvnw verify` with Java 21. JUnit and Spring tests cover services, validation, HTTP mappings, authentication, CORS and record permissions. Embedded H2 tests use synthetic data, including repeated meals and rejected attempts to specify another athlete or supply calories. The Phase 5 baseline has 31 tests. Maven Surefire writes XML to `target/surefire-reports/`. JaCoCo enforces at least 80% line coverage during verify and writes `target/site/jacoco/index.html` and `jacoco.xml`. GitHub Actions runs verification for develop and publishes test reports through the coverage workflow.
 
 ## Render and Railway
 
