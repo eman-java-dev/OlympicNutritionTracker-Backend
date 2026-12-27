@@ -1,5 +1,9 @@
 package com.eman.tracker.olympicnutritiontracker.config;
 
+import com.eman.tracker.olympicnutritiontracker.model.RevokedSession;
+import com.eman.tracker.olympicnutritiontracker.repository.RevokedSessionRepository;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.UUID;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.JwtParser;
@@ -21,7 +25,10 @@ public class JwtService {
     private final JwtParser parser;
     private final long jwtExpiration;
 
-    public JwtService(@Value("${jwt.secret}") String secret, @Value("${jwt.expiration}") long jwtExpiration) {
+    private final RevokedSessionRepository revoked;
+
+    public JwtService(RevokedSessionRepository revoked, @Value("${jwt.secret}") String secret, @Value("${jwt.expiration}") long jwtExpiration) {
+        this.revoked = revoked;
         byte[] key;
         try {
             key = Base64.getDecoder().decode(secret);
@@ -42,6 +49,7 @@ public class JwtService {
     public String extractUsername(String token) {
         try {
             Claims claims = parser.parseSignedClaims(token).getPayload();
+            if (claims.getId() == null || revoked.existsById(claims.getId())) return null;
             String subject = claims.getSubject();
             return claims.getExpiration() == null || subject == null || subject.isBlank() ? null : subject;
         } catch (JwtException | IllegalArgumentException ex) {
@@ -49,9 +57,21 @@ public class JwtService {
         }
     }
 
+    @Transactional
+    public void revoke(String token) {
+        try {
+            Claims claims = parser.parseSignedClaims(token).getPayload();
+            revoked.purgeExpired(System.currentTimeMillis());
+            revoked.save(new RevokedSession(claims.getId(), claims.getExpiration().getTime()));
+        } catch (io.jsonwebtoken.ExpiredJwtException ignored) {
+            // Expiration between the authentication filter and logout already invalidated it.
+        }
+    }
+
     public String generateToken(UserDetails userDetails) {
         Instant now = Instant.now();
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(userDetails.getUsername())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(jwtExpiration)))

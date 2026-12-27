@@ -43,10 +43,15 @@ An authenticated ATHLETE with a linked profile can send the following JSON to `P
 
 Use a calendar date, nonblank notes (up to 300 characters) and whole, nonnegative grams. The server derives the athlete from the account and computes energy as 4 kcal/g for protein and carbohydrates and 9 kcal/g for fat (370 kcal here). The total must be positive and fit a signed 32-bit integer. Omit `athleteId` and `calories`. Multiple meals can share a date. Read them through `GET /api/nutrition-entries`. The general creation route remains restricted to ADMIN and COACH.
 
+## SEC-01 · Session lifecycle
+
+Before starting this revision with MySQL, review and apply [the revocation table migration](deploy/add-revoked-sessions.sql) in the intended environment. H2 tests create it automatically. Tokens issued before this revision have no session ID and require a fresh login. Each new JWT has its own ID. Logout stores only this ID and its expiration time. Expired records are purged during subsequent logouts.
+
 ## API reference
 
 | Resource | Methods and routes |
 | --- | --- |
+| Session (Bearer) | `GET /api/auth/session` checks identity and role (200), `POST /api/auth/logout` revokes the current token (204). Missing or invalid tokens return 401. |
 | Authentication | `POST /api/auth/register`, `POST /api/auth/login` |
 | Athletes | `GET /api/athletes`, `POST /api/athletes`, `GET /api/athletes/{id}`, `PUT /api/athletes/{id}`, `DELETE /api/athletes/{id}` |
 | Coach assignment | `PUT /api/athletes/{athleteId}/assign-coach/{coachId}` |
