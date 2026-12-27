@@ -49,6 +49,37 @@ class ApiSecurityTest {
     private final String testPassword = UUID.randomUUID().toString();
 
     @Test
+    void sessionOperationsRequireBearerAuthenticationInTheContract() throws Exception {
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/auth/session'].get.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/auth/session'].get.parameters").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/auth/logout'].post.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/auth/logout'].post.responses['204']").exists())
+                .andExpect(jsonPath("$.paths['/api/auth/logout'].post.responses['401']").exists());
+    }
+
+    @Test
+    void logoutRevokesOnlyThePresentedSessionAndRejectsItsReplay() throws Exception {
+        account("shared-device", Role.ATHLETE, null, null);
+        String first = bearer("shared-device");
+        String second = bearer("shared-device");
+        assertThat(first).isNotEqualTo(second);
+        mvc.perform(get("/api/auth/session")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/logout")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/session").header(HttpHeaders.AUTHORIZATION, first))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.username").value("shared-device"))
+                .andExpect(jsonPath("$.role").value("ATHLETE")).andExpect(jsonPath("$.token").doesNotExist());
+        mvc.perform(post("/api/auth/logout").header(HttpHeaders.AUTHORIZATION, first))
+                .andExpect(status().isNoContent());
+        for (String endpoint : new String[]{"/api/auth/session", "/api/athletes", "/api/nutrition-entries"}) {
+            mvc.perform(get(endpoint).header(HttpHeaders.AUTHORIZATION, first))
+                    .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(get("/api/auth/session").header(HttpHeaders.AUTHORIZATION, second))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void registrationAlwaysStoresAnAthleteAndKeepsTheResponseContract() throws Exception {
         for (Role requestedRole : new Role[] {Role.ADMIN, Role.COACH}) {
             String username = "signup-" + requestedRole.name();
